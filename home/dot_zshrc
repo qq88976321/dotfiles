@@ -173,17 +173,33 @@ autoload -Uz wt
 # (same pattern as the oh-my-zsh docker plugin). Regeneration only runs when the
 # binary is newer than the cached file (a version bump) or the cache is empty,
 # which keeps startup cheap even with many registered tools.
+#
+# A generator that fails (e.g. a binary too old to know the subcommand) must
+# not print at login or retry on every startup: its stderr is dropped, the
+# output only replaces the cache when non-empty, and a marker outside fpath
+# suppresses retries until the binary changes. The temp file also stays
+# outside fpath so compinit never picks up a half-written completion.
 _cache_completion() {
   local name="$1"; shift
   (( $+commands[$1] )) || return
   local comp="$ZSH_CACHE_DIR/completions/_$name"
+  local failed="$ZSH_CACHE_DIR/completion-failed/$name"
+  [[ -f "$failed" && ! "$commands[$1]" -nt "$failed" ]] && return
   if [[ ! -f "$comp" ]]; then
     typeset -g -A _comps
     autoload -Uz "_$name"
     _comps[$name]="_$name"
   fi
   if [[ ! -s "$comp" || "$commands[$1]" -nt "$comp" ]]; then
-    "$@" >| "$comp" &|
+    {
+      local tmp="$ZSH_CACHE_DIR/.completion-$name.$$"
+      if "$@" >| "$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
+        command mv -f "$tmp" "$comp" && command rm -f "$failed"
+      else
+        command rm -f "$tmp"
+        command mkdir -p "${failed:h}" && command touch "$failed"
+      fi
+    } &|
   fi
 }
 
