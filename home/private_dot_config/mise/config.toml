@@ -4,7 +4,6 @@ age = "latest"
 atuin = "latest"
 biome = "latest"
 chezmoi = "2.72"
-codex = "latest"
 conftest = "latest"
 crane = "latest"
 fd = "latest"
@@ -37,6 +36,10 @@ zoxide = "latest"
 "go:golang.org/x/tools/gopls" = "latest"
 "aqua:tummychow/git-absorb" = "latest"
 "aqua:vercel-labs/agent-browser" = "latest"
+gh = "latest"
+helm = "v3.22.1"
+helmfile = "0.171.0"
+dust = "latest"
 
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
