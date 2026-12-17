@@ -32,7 +32,8 @@
 [init]
 	defaultBranch = master
 [push]
-	default = simple
+	; push to the same-named remote branch even when upstream points elsewhere
+	default = current
 	; create the upstream branch on first push without --set-upstream
 	autoSetupRemote = true
 [pull]
