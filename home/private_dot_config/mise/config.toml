@@ -40,6 +40,8 @@ gh = "latest"
 helm = "v3.22.1"
 helmfile = "0.171.0"
 dust = "latest"
+sofka = "latest"
+typos = "latest"
 
 [settings]
 idiomatic_version_file_enable_tools = ["python"]
