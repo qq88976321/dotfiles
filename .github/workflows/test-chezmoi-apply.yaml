@@ -5,32 +5,26 @@ on:
     paths-ignore:
       - '**/*.md'
 jobs:
-  test-doctilfes-installation:
+  test-dotfiles-installation:
     strategy:
       matrix:
           # ref: https://github.com/actions/runner-images
-          os: [ubuntu-22.04, ubuntu-24.04]
+          os: [ubuntu-24.04, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v3
-      - name: post-checkout # FIXME: https://github.com/actions/checkout/issues/197
-        run: |
-          mkdir -p /home/runner/.local/share
-          cp -r /home/runner/work/dotfiles/dotfiles /home/runner/.local/share/chezmoi
+      - uses: actions/checkout@v7
       - name: Setup PATH
-        run: echo "$HOME/.local/bin" >> $GITHUB_PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install chezmoi
-        run: sh -c "$(curl -fsLS https://chezmoi.io/get)" -- -b $HOME/.local/bin
-      - name: Setup chezmoi.toml
-        run: |
-          mkdir -p $HOME/.config/chezmoi
-          cat <<EOF > $HOME/.config/chezmoi/chezmoi.toml
-          [data]
-          is_desktop_env = true
-
-          name = "github-action"
-          email = "github-action@gmail.com"
-          private_git_repo = ""
-          EOF
+        run: sh -c "$(curl -fsLS https://chezmoi.io/get)" -- -b "$HOME/.local/bin"
+      # Generate the config from .chezmoi.toml.tmpl instead of hand-writing it,
+      # so a newly added prompt cannot leave a template key undefined.
       - name: Install dotfiles using chezmoi
-        run: chezmoi apply
+        run: |
+          chezmoi init --source "$GITHUB_WORKSPACE" --apply --promptDefaults \
+            --promptBool '[GUI] Does this machine need desktop environment and applications (y/n)=true' \
+            --promptString '[Git] Username=github-action' \
+            --promptString '[Git] Email address=github-action@users.noreply.github.com' \
+            --promptString '[Git] Private git repository='
+      - name: Verify the applied state
+        run: chezmoi verify --source "$GITHUB_WORKSPACE"
