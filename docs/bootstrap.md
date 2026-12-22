@@ -1,6 +1,7 @@
 # Bootstrap a New Machine
 
-Manual setup steps for a fresh Debian-based machine (Ubuntu / Kubuntu).
+Manual setup steps for a fresh Ubuntu / Kubuntu machine. The minimum supported
+version is Ubuntu 24.04.
 
 These steps are intentionally NOT automated with `.chezmoiscripts`: they need
 sudo, change system state, or change so rarely that maintaining install
