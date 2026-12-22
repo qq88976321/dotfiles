@@ -73,9 +73,22 @@ Then allow running docker without sudo:
 sudo usermod -aG docker "$(id -nu)"
 ```
 
-## 6. Self-built tools
+## 6. Other CLI tools
 
-### tmux
+### herdr
+
+Terminal workspace manager. The copy-search plugin backs the `prefix+/` and
+`prefix+tab` key bindings and is compiled on install, so it needs `cargo`
+([rustup](https://rustup.rs)):
+
+```sh
+curl -fsSL https://herdr.dev/install.sh | sh
+herdr plugin install qq88976321/herdr-copy-search
+```
+
+### tmux (optional)
+
+Replaced by herdr; only needed as a fallback.
 
 Intentionally not managed by mise or apt: prebuilt binaries do not emit
 OSC 52, which breaks clipboard integration over ssh. See
@@ -132,6 +145,15 @@ Skip this whole section on KDE/Kubuntu machines.
 ```sh
 grep -v '^#' docs/pkglist-desktop | xargs sudo apt-get install -y
 ```
+
+- **kitty**: the default terminal. Install the official binary, not apt
+  (Ubuntu 24.04 ships 0.32):
+
+  ```sh
+  curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin
+  mkdir -p ~/.local/bin
+  ln -sf ~/.local/kitty.app/bin/kitty ~/.local/kitty.app/bin/kitten ~/.local/bin/
+  ```
 
 - **i3lock-fancy**: install from upstream, not apt (Ubuntu ships a 2016
   snapshot without the `icons/` directory that `~/.local/bin/lock-screen`

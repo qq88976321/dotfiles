@@ -9,6 +9,7 @@ i3
 # i3lock-fancy is installed from upstream, see docs/bootstrap.md
 i3lock
 imagemagick
+# kitty is installed from upstream, see docs/bootstrap.md
 kolourpaint
 picom
 polybar
