@@ -44,6 +44,7 @@ sofka = "latest"
 typos = "latest"
 
 [settings]
+go.set_gobin = false
 idiomatic_version_file_enable_tools = ["python"]
 # python.uv_venv_auto = source
 # experimental = true
