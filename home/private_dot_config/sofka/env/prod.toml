@@ -10,3 +10,19 @@ color = "red"
 lavender = "#d55e00"
 mauve = "#d55e00"
 maroon = "#d55e00"
+
+# readonly already blocks these; the rule applies to `sofka --write` sessions.
+[[guardrails]]
+actions = [
+  "delete",
+  "force-delete",
+  "drain",
+  "restart",
+  "rollback",
+  "edit",
+  "secret-edit",
+  "shell",
+  "plugin:*",
+]
+confirmation = "type-context-name"
+max_bulk = 1
