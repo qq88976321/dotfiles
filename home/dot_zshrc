@@ -74,6 +74,7 @@ alias lzd='lazydocker'
 alias kx='kubectl ctx'
 alias kt='kubetail'
 alias kar='kubectl-argo-rollouts'
+alias s='sofka'
 
 # chezmoi
 alias c='chezmoi'
@@ -136,6 +137,7 @@ fi
 # command-not-found handler defined later.
 (( $+commands[mise] ))         && eval "$(mise activate zsh)"
 (( $+commands[fzf] ))          && source <(fzf --zsh)   # key bindings + fuzzy completion
+(( $+commands[sofka] ))        && source <(sofka completion zsh)
 (( $+commands[zoxide] ))       && eval "$(zoxide init zsh)"
 (( $+commands[pay-respects] )) && eval "$(pay-respects zsh --alias fuck)"
 
