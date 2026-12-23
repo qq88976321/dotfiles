@@ -80,7 +80,7 @@ These are the main tools. See [docs/bootstrap.md](docs/bootstrap.md) for how to 
 
 - **Shell**: [atuin](https://github.com/atuinsh/atuin), [fzf](https://github.com/junegunn/fzf), [zoxide](https://github.com/ajeetdsouza/zoxide), [fd](https://github.com/sharkdp/fd), [ripgrep](https://github.com/BurntSushi/ripgrep), [dust](https://github.com/bootandy/dust), [pay-respects](https://github.com/iffse/pay-respects)
 - **Git**: [gh](https://github.com/cli/cli), [glab](https://gitlab.com/gitlab-org/cli), [git-absorb](https://github.com/tummychow/git-absorb), [git-cliff](https://github.com/orhun/git-cliff)
-- **AI agents**: [opencode](https://github.com/anomalyco/opencode), [gemini-cli](https://github.com/google-gemini/gemini-cli), [agent-browser](https://github.com/vercel-labs/agent-browser)
+- **AI agents**: [agent-browser](https://github.com/vercel-labs/agent-browser)
 - **Languages**: Go, Node.js (with pnpm), Python, TypeScript
 - **Kubernetes and containers**: [k9s](https://github.com/derailed/k9s), [kubecolor](https://github.com/kubecolor/kubecolor), [helm](https://github.com/helm/helm), [helmfile](https://github.com/helmfile/helmfile), [crane](https://github.com/google/go-containerregistry), [oras](https://github.com/oras-project/oras), [trivy](https://github.com/aquasecurity/trivy)
 - **Lint and format**: [biome](https://github.com/biomejs/biome), [oxlint and oxfmt](https://github.com/oxc-project/oxc), [typos](https://github.com/crate-ci/typos), [conftest](https://github.com/open-policy-agent/conftest)

@@ -410,7 +410,6 @@ _cache_completion k9s                   k9s completion zsh
 _cache_completion argocd                argocd completion zsh
 _cache_completion kubectl-argo-rollouts kubectl-argo-rollouts completion zsh
 _cache_completion codex                 codex completion zsh
-_cache_completion opencode              opencode completion zsh
 _cache_completion golangci-lint         golangci-lint completion zsh
 _cache_completion npm                   npm completion zsh
 
