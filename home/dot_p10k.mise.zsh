@@ -21,7 +21,9 @@
     for tool_version in $_p10k_mise_cached_tools; do
       local parts=("${(@s/ /)tool_version}")
       [[ -n "$parts[1]" && -n "$parts[2]" ]] || continue
-      local tool=${(U)parts[1]}
+      # p10k embeds the state in a ${...:...} expansion, so the colon in names
+      # like go:github.com/x/y is parsed as a modifier and breaks the prompt.
+      local tool=${(U)parts[1]//[^[:alnum:]]/_}
       p10k segment -r -i "${tool}_ICON" -s $tool -t "$parts[2]"
     done
   }
