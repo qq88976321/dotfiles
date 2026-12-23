@@ -3,6 +3,7 @@
 
 Usage: sofka-session [sofka arguments...]
 
+The current context of kubectl comes first, so enter alone opens it.
 With --context in the arguments, it opens sofka there without asking. Inside
 that sofka, ctrl-x opens the same picker and restarts sofka in the picked
 context, and ctrl-w turns write access on or off for a context that is
@@ -142,7 +143,18 @@ def load_badges():
     return badges
 
 
-def pick(*fzf_options):
+def current_context():
+    import subprocess
+
+    return subprocess.run(
+        ["kubectl", "config", "current-context"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    ).stdout.rstrip("\n")
+
+
+def pick(*fzf_options, first=None):
     """Return the picked context name, or None when the user cancels."""
     import subprocess
     import tempfile
@@ -152,6 +164,8 @@ def pick(*fzf_options):
     ).stdout
     if not listing:
         sys.exit("sofka-session: no kubeconfig contexts")
+    contexts = [line.split("\t") for line in listing.splitlines()]
+    contexts.sort(key=lambda context: context[1] != first)
     badges = load_badges()
     # sofka pipes the stderr of its plugins, and fzf draws there.
     with (
@@ -160,8 +174,7 @@ def pick(*fzf_options):
             "w", encoding="utf-8", prefix="sofka-session-"
         ) as file,
     ):
-        for line in listing.splitlines():
-            env, name = line.split("\t")
+        for env, name in contexts:
             file.write(f"{env}\t{name}\t{badges[env]}\t{name}\n")
         file.flush()
         match = shlex.join([sys.executable, os.path.abspath(__file__), "--match", file.name])
@@ -312,7 +325,7 @@ def main():
     elif context_argument(sys.argv[1:]) is not None:
         sys.exit(run_sofka(sys.argv[1:]))
     else:
-        context = pick("--height=60%")
+        context = pick("--height=60%", first=current_context())
         if context is None:
             sys.exit(130)
         sys.exit(run_sofka(["--context", context, *sys.argv[1:]]))
