@@ -15,6 +15,9 @@ json_view = "record"
 record_time_format = "%m-%d %H:%M:%S%.3f"
 record_time_zone = "local"
 
+[keys.table]
+contexts = "ctrl-x"
+
 [skin]
 name = "catppuccin-mocha"
 # The solid bar fills a whole row with the environment color and hides the
