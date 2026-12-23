@@ -8,6 +8,9 @@ that sofka, ctrl-x opens the same picker and restarts sofka in the picked
 context, and ctrl-w turns write access on or off for a context that is
 read-only by default (see [[plugins]] in ~/.config/sofka/config.toml).
 
+Before sofka opens in a context, cla renews the certificates of its project.
+Contexts not named <namespace>@<site>, such as kind-*, are not cla's.
+
 The query matches the words of a context name in any order, with or without
 spaces, and tolerates typos in longer words: "dev eu payments",
 "payments  dev eu" and "paymnetsdeveu" all find web-payments@dev-eu-1.
@@ -185,6 +188,41 @@ def pick(*fzf_options):
     return result.stdout.rstrip("\n").split("\t")[1]
 
 
+def context_argument(arguments):
+    for argument, following in zip(arguments, [*arguments[1:], None]):
+        if argument == "--context":
+            return following
+        if argument.startswith("--context="):
+            return argument.partition("=")[2]
+    return None
+
+
+def renew_certificates(context, environment):
+    import shutil
+    import signal
+    import subprocess
+
+    if "@" not in context or shutil.which("cla") is None:
+        return
+    # ctrl-c belongs to cla, which can skip a wait and still succeed. SIG_IGN
+    # would be inherited by cla; a handler is not.
+    previous = signal.signal(signal.SIGINT, lambda *_: None)
+    try:
+        # --project resolves a context name like the current context, without
+        # switching the current context of every other shell.
+        status = subprocess.run(
+            ["cla", "--project", context], env=environment
+        ).returncode
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    if status != 0:
+        # sofka's full-screen view would hide the error.
+        try:
+            input("sofka-session: cla failed; enter opens sofka anyway, ctrl-c quits ")
+        except (EOFError, KeyboardInterrupt):
+            sys.exit(130)
+
+
 def run_sofka(arguments):
     """Run sofka, and run it again whenever a plugin calls restart."""
     import subprocess
@@ -195,13 +233,17 @@ def run_sofka(arguments):
     with tempfile.TemporaryDirectory(prefix="sofka-session-") as directory:
         handoff = os.path.join(directory, "next.json")
         environment[HANDOFF_VARIABLE] = handoff
+        context_changed = True
         while True:
+            if context_changed:
+                renew_certificates(context_argument(arguments), environment)
             status = subprocess.run(["sofka", *arguments], env=environment).returncode
             if not os.path.exists(handoff):
                 return status
             with open(handoff, encoding="utf-8") as file:
                 target = json.load(file)
             os.remove(handoff)
+            context_changed = not target["toggle_write"]
             # Only an explicit toggle grants --write, so it never follows a
             # context switch into prod.
             write = target["toggle_write"] and "--write" not in arguments
@@ -267,7 +309,7 @@ def main():
         toggle_write(*rest)
     elif mode in (["-h"], ["--help"]):
         print(__doc__.strip())
-    elif any(re.match(r"--context(=|$)", argument) for argument in sys.argv[1:]):
+    elif context_argument(sys.argv[1:]) is not None:
         sys.exit(run_sofka(sys.argv[1:]))
     else:
         context = pick("--height=60%")
