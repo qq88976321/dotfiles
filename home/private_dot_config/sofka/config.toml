@@ -15,10 +15,15 @@ json_view = "record"
 record_time_format = "%m-%d %H:%M:%S%.3f"
 record_time_zone = "local"
 
-# Not [keys.navigation]: ctrl-d deletes in tables.
-[keys.logs]
+[keys.navigation]
 half_page_up = "ctrl-u"
 half_page_down = "ctrl-d"
+
+# The default ctrl-d scrolls now, and the default ctrl-k is one slip from k.
+# Enter accepts the delete confirmation, so keep both far from the scroll keys.
+[keys.table]
+delete = "delete"
+force_delete = "ctrl-delete"
 
 # The built-in picker (:ctx) cannot match words out of order. sofka-session
 # can, and restarts sofka in the picked context.
