@@ -7,6 +7,9 @@ mouse = true
 label = "? UNCLASSIFIED"
 color = "yellow"
 
+[journal]
+enabled = true
+
 [skin]
 name = "catppuccin-mocha"
 # The solid bar fills a whole row with the environment color and hides the
