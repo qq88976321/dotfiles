@@ -49,7 +49,8 @@ if ! command -v kubectl >/dev/null 2>&1; then
   exit 0
 fi
 
-contexts="$(kubectl config view -o jsonpath='{range .contexts[*]}{.name}{"\t"}{.context.cluster}{"\n"}{end}')"
+# jsonpath fails on the null contexts of an empty kubeconfig; go-template does not.
+contexts="$(kubectl config view -o go-template='{{range .contexts}}{{.name}}{{"\t"}}{{.context.cluster}}{{"\n"}}{{end}}')"
 if [[ -z "$contexts" ]]; then
   echo "sofka-env-sync: no kubeconfig contexts, leaving links unchanged" >&2
   exit 0
