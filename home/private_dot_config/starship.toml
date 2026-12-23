@@ -1,69 +1,84 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
-# $fill keeps the right-hand segments on the first line; right_format would
-# put them on the input line.
+# Mirrors the former powerlevel10k prompt. The U+10FF0x characters are markers for
+# _render_prompt in ~/.zshrc, which shortens the path and the branch when the line
+# is too long; starship can only truncate to a fixed length. Control characters do
+# not work as markers because starship moves them into the zero-width escapes.
 format = """
 [╭─](238) \
 $directory\
+\U0010FF01\
 $git_branch\
 $git_commit\
-$git_state\
 $git_status\
-$fill\
+\U0010FF02\
 $status\
 $cmd_duration\
 $jobs\
 $python\
 $kubernetes\
 $terraform\
-$nix_shell\
+\U0010FF06\
 $username\
 $hostname\
+$nix_shell\
 $time
 [╰─](238)$character"""
 
-[fill]
-symbol = " "
-
 [directory]
 style = "39"
-format = "[$path]($style)[$read_only]($read_only_style) "
-truncation_length = 4
-truncation_symbol = "…/"
+read_only = "\uF023 "
+read_only_style = "39"
+format = "[$read_only]($read_only_style)[\U0010FF05$path\U0010FF05]($style) "
+truncation_length = 0
+truncate_to_repo = false
 
 [git_branch]
-symbol = " "
+symbol = "\uF126 "
 style = "76"
-format = "[($symbol$branch(:$remote_branch))]($style) "
-truncation_length = 32
+# The parenthesis turns yellow when git_status emits its marker.
+format = "[\U0010FF03\\($symbol\U0010FF05$branch\U0010FF05\\)]($style)(:[$remote_branch]($style)) "
+only_attached = true
 
 [git_commit]
 style = "76"
+commit_hash_length = 8
+tag_disabled = false
+tag_symbol = " #"
 format = "[@$hash$tag]($style) "
 
 [git_status]
-style = "178"
-format = "([$conflicted$ahead_behind]($style) )"
-conflicted = "~${count}"
-# Not displayed; an empty value skips the directory walk.
-untracked = ""
+style = "76"
+format = "([$ahead_behind]($style) )$conflicted$deleted$renamed$modified$typechanged$staged"
 ahead = "⇡${count}"
 behind = "⇣${count}"
-diverged = "⇣${behind_count} ⇡${ahead_count}"
+diverged = "⇣${behind_count}⇡${ahead_count}"
+conflicted = "\U0010FF04"
+deleted = "\U0010FF04"
+renamed = "\U0010FF04"
+modified = "\U0010FF04"
+typechanged = "\U0010FF04"
+staged = "\U0010FF04"
+# Not displayed; an empty value skips the directory walk.
+untracked = ""
 
-# Success and error differ in shape, not only in red versus green.
 [character]
 success_symbol = "[❯](76)"
-error_symbol = "[✘](bold 196)"
+error_symbol = "[❯](196)"
 vimcmd_symbol = "[❮](76)"
 
+# Plain errors only turn the prompt symbol red; signals and pipelines are shown.
 [status]
 disabled = false
 pipestatus = true
-symbol = ""
-style = "160"
-format = "[$status( $signal_name)]($style) "
-pipestatus_format = "[$pipestatus]($style) "
+symbol = "✘ "
+success_symbol = "✔ "
+failure_style = "160"
+success_style = "70"
+format = "([✘ $signal_name]($style) )"
+pipestatus_format = "[$symbol$pipestatus]($style) "
+pipestatus_separator = "|"
+pipestatus_segment_format = "$status"
 
 [cmd_duration]
 min_time = 3000
@@ -71,12 +86,15 @@ style = "101"
 format = "[$duration]($style) "
 
 [jobs]
-symbol = "≡"
+symbol = "\uF013"
 style = "70"
+number_threshold = 1000
+format = "[$symbol]($style) "
 
 [python]
 style = "37"
-format = "([$virtualenv]($style) )"
+symbol = "\uE73C "
+format = "([$symbol$virtualenv]($style) )"
 detect_extensions = []
 detect_files = []
 detect_folders = []
@@ -85,7 +103,7 @@ detect_folders = []
 disabled = false
 symbol = "☸ "
 style = "white"
-format = "[$symbol$context]($style) "
+format = "[$symbol$context ]($style)"
 
 [[kubernetes.contexts]]
 context_pattern = ".*staging.*"
@@ -93,11 +111,12 @@ style = "white bg:33"
 
 [[kubernetes.contexts]]
 context_pattern = ".*(prod|az).*"
-style = "bold white bg:red"
+style = "white bg:red"
 
 [terraform]
 style = "38"
-format = "[$workspace]($style) "
+symbol = "\uF1BB "
+format = "[$symbol$workspace]($style) "
 
 [username]
 style_user = "180"
@@ -108,6 +127,11 @@ format = "[$user]($style)"
 ssh_symbol = ""
 style = "180"
 format = "[@$hostname]($style) "
+
+[nix_shell]
+style = "74"
+symbol = "\uF313 "
+format = "[$symbol$name]($style) "
 
 [time]
 disabled = false

@@ -4,6 +4,111 @@ ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
   command mkdir -p "$ZSH_CACHE_DIR/completions" "$ZSH_CACHE_DIR/init"
 
 ###############################################################
+# prompt layout
+###############################################################
+# Renders into $_prompt, in prompt escape syntax. When the first line is too long,
+# the parent directories are shortened first, then the branch, so that the right
+# side stays visible. starship.toml marks the parts with private-use characters:
+#   U+10FF01  end of the directory
+#   U+10FF02  start of the right side
+#   U+10FF03  before the parenthesis of the branch
+#   U+10FF04  uncommitted changes, which turn that parenthesis yellow
+#   U+10FF05  around the path and around the branch name
+#   U+10FF06  start of what is dropped when even the shortest form does not fit
+#
+# Usage: _render_prompt <starship-binary> [starship prompt options...]
+_render_prompt() {
+  local starship_bin="$1"; shift
+  local rendered="$(STARSHIP_SHELL=zsh "$starship_bin" prompt --terminal-width="$COLUMNS" "$@")"
+  local directory="${rendered%%$'\U10FF01'*}" rest="${rendered#*$'\U10FF01'}"
+  local git="${rest%%$'\U10FF02'*}"; rest="${rest#*$'\U10FF02'}"
+  local right="${rest%%$'\n'*}" input_line="${rest#*$'\n'}"
+
+  local parenthesis='('
+  [[ "$git" == *$'\U10FF04'* ]] && parenthesis='%F{178}(%F{76}'
+  git="${${git//$'\U10FF04'}/$'\U10FF03('/$parenthesis}"
+
+  local -a directory_parts=("${(@ps:\U10FF05:)directory}") git_parts=("${(@ps:\U10FF05:)git}")
+  local dir_path="${(%)directory_parts[2]}" branch="${(%)git_parts[2]}" REPLY
+  # Same right margin as RPROMPT: some terminals wrap when the last column is used.
+  local -i columns=$(( COLUMNS - ${ZLE_RPROMPT_INDENT:-1} )) excess gap
+  _prompt_width "$directory$git$right"
+  excess=$(( REPLY - columns ))
+  if (( excess > 0 )); then
+    local full_path="$dir_path" full_name="${dir_path:t}" full_branch="$branch"
+    local -i total=$excess minimum
+    for minimum in 8 4; do
+      excess=$total
+      _shorten_parents "$full_path" $excess $minimum
+      excess+=$(( ${(m)#REPLY} - ${(m)#full_path} )); dir_path="${REPLY%"$full_name"}"
+      _shorten_middle "$full_branch" $excess $minimum
+      excess+=$(( ${(m)#REPLY} - ${(m)#full_branch} )); branch="$REPLY"
+      _shorten_middle "$full_name" $excess $minimum
+      excess+=$(( ${(m)#REPLY} - ${(m)#full_name} )); dir_path+="$REPLY"
+      (( excess > 0 )) || break
+      if [[ "$right" == *$'\U10FF06'* ]]; then
+        _prompt_width "${right#*$'\U10FF06'}"
+        total+=-REPLY
+        right="${right%%$'\U10FF06'*}"
+      fi
+    done
+  fi
+  right="${right/$'\U10FF06'}"
+
+  local left="$directory_parts[1]${dir_path//\%/%%}$directory_parts[3]"
+  (( $#git_parts == 3 )) && left+="$git_parts[1]${branch//\%/%%}$git_parts[3]" || left+="$git"
+  _prompt_width "$left$right"
+  gap=$(( columns - REPLY ))
+  (( gap < 0 )) && gap=0
+  typeset -g _prompt="$left${(l:gap:)}$right"$'\n'"$input_line"
+}
+# Sets REPLY to the visible width of the last line, without the markers.
+_prompt_width() {
+  local text="${(S)${(%)1}//$'\e['*m}"
+  text="${${text##*$'\n'}//[$'\U10FF01'-$'\U10FF06']}"
+  REPLY=${(m)#text}
+}
+# Usage: _shorten_parents <path> <excess> <minimum>
+# Shortens parent directories from the left to their shortest unique prefix until
+# <excess> columns are saved. A repository root stays recognizable: only its middle
+# is replaced, down to <minimum> columns. Sets REPLY.
+_shorten_parents() {
+  local -a components=("${(@s:/:)1}") siblings matches
+  local -i excess=$2 i length
+  local parent="${components[1]/#\~/$HOME}" name
+  for (( i = 2; i < $#components && excess > 0; i++ )); do
+    name="$components[i]"
+    if [[ -e "$parent/$name/.git" ]]; then
+      _shorten_middle "$name" $excess $3
+      components[i]="$REPLY"
+    else
+      siblings=("$parent"/*(DN:t))
+      for (( length = 1; length < $#name; length++ )); do
+        [[ "${name[1,length]}" != . ]] || continue
+        matches=("${(@M)siblings:#${(b)name[1,length]}*}")
+        (( $#matches < 2 )) && break
+      done
+      components[i]="${name[1,length]}"
+    fi
+    excess+=$(( ${(m)#components[i]} - ${(m)#name} ))
+    parent+="/$name"
+  done
+  REPLY="${(j:/:)components}"
+}
+# Usage: _shorten_middle <text> <excess> <minimum>
+# Replaces the middle with an ellipsis to save <excess> columns, but keeps at
+# least <minimum>. Sets REPLY.
+_shorten_middle() {
+  REPLY="$1"
+  local -i target=$(( ${(m)#1} - $2 )) kept=$#1
+  (( $2 > 0 )) || return 0
+  (( target < $3 )) && target=$3
+  while (( ${(m)#REPLY} > target && --kept > 1 )); do
+    REPLY="${1[1,(kept + 1) / 2]}…${1[-(kept / 2),-1]}"
+  done
+}
+
+###############################################################
 # instant prompt
 ###############################################################
 # Starship renders in ~20ms but would have to wait for everything below, so
@@ -18,9 +123,11 @@ _draw_instant_prompt() {
   read -r starship_bin < "$ZSH_CACHE_DIR/init/starship.zsh"
   starship_bin="${starship_bin#\# }"
   [[ -x "$starship_bin" ]] || return
+  _render_prompt "$starship_bin"
   # Reserve the prompt height first: scrolling would invalidate the saved cursor.
-  print -rn -- $'\n\n\n\e[3A\e7'
-  STARSHIP_SHELL= "$starship_bin" prompt --terminal-width="$COLUMNS"
+  # The spare rows cover a wrapped line and the PROMPT_SP mark.
+  local -i rows=$(( ${#${(f)_prompt}} + 3 ))
+  print -rn -- "${(pl:rows::\n:)}"$'\e['"${rows}A"$'\e7'"${(%)_prompt}"
   typeset -g _startup_log="$ZSH_CACHE_DIR/startup.$$.log"
   exec {_startup_stdout}>&1 {_startup_stderr}>&2 >"$_startup_log" 2>&1
   autoload -Uz add-zsh-hook
@@ -363,14 +470,24 @@ command_not_found_handler() {
 # prompt
 ###############################################################
 if (( $+commands[starship] )); then
-  # The init script forks starship a second time per prompt for RPROMPT, which is
-  # always empty here ($fill aligns the right side), and once more at startup for
-  # the static PROMPT2.
+  # The init script provides the hooks that record status and duration, but its
+  # prompts are replaced: PROMPT needs _render_prompt, RPROMPT is never used, and
+  # PROMPT2 is static, so it does not deserve a fork at every startup.
   _starship_init() {
-    starship init zsh --print-full-init | command grep -vE '^(RPROMPT|PROMPT2)='
+    starship init zsh --print-full-init | command grep -vE '^R?PROMPT2?='
     print -r -- "PROMPT2=${(qq)$(starship prompt --continuation)}"
   }
   _cache_init starship _starship_init && source "$REPLY"
+  _update_prompt() {
+    # An all-zero pipeline would be displayed as a success.
+    [[ "${STARSHIP_PIPE_STATUS[*]}" == *[1-9]* ]] || STARSHIP_PIPE_STATUS=()
+    _render_prompt "$commands[starship]" --keymap="${KEYMAP:-}" \
+      --status="${STARSHIP_CMD_STATUS:-}" --pipestatus="${STARSHIP_PIPE_STATUS[*]:-}" \
+      --cmd-duration="${STARSHIP_DURATION:-}" --jobs="$STARSHIP_JOBS_COUNT"
+  }
+  add-zsh-hook precmd _update_prompt
+  # Expanded once only, so a branch name cannot inject a command substitution.
+  PROMPT='${_prompt}'
 fi
 
 ###############################################################
