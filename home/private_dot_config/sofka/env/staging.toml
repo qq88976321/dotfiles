@@ -1,0 +1,12 @@
+# Linked into clusters/ by sofka-env-sync. A context override merges over its
+# cluster override, so every env/*.toml must set the same keys.
+readonly = false
+
+[context_badge]
+label = "◆ STAGING"
+color = "pink"
+
+[skin.colors]
+lavender = "#1e90ff"
+mauve = "#1e90ff"
+maroon = "#1e90ff"

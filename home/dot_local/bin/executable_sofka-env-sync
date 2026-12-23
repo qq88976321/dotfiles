@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# sofka matches overrides by exact cluster/context directory name, not by glob.
+# Link every kubeconfig context to its env/*.toml here, on the host, so that
+# cluster names stay out of the public dotfiles repo.
+set -euo pipefail
+
+config_dir="${SOFKA_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/sofka}"
+clusters_dir="$config_dir/clusters"
+
+classify_cluster() {
+  case "$1" in
+    dev-* | kind-*) echo dev ;;
+    staging-*) echo staging ;;
+    prod-* | *-az[0-9]*) echo prod ;;
+  esac
+}
+
+# The *-az* clusters host prod and staging namespaces side by side.
+classify_context() {
+  case "$1" in
+    *-staging@*) echo staging ;;
+    *) classify_cluster "$2" ;;
+  esac
+}
+
+# Must match sanitize() in sofka's src/config.rs.
+dir_name() {
+  printf '%s' "${1//[^A-Za-z0-9._-]/-}"
+}
+
+link_env() {
+  local env="$1" dir="$2"
+  local existing
+  for existing in "$dir"/config.{toml,yaml,yml}; do
+    if [[ -e "$existing" || -L "$existing" ]]; then
+      echo "sofka-env-sync: $existing exists, not linking $env" >&2
+      return
+    fi
+  done
+  mkdir -p "$dir"
+  ln -s "$config_dir/env/$env.toml" "$dir/config.toml"
+}
+
+if ! command -v kubectl >/dev/null 2>&1; then
+  echo "sofka-env-sync: kubectl not found, skipping" >&2
+  exit 0
+fi
+
+contexts="$(kubectl config view -o jsonpath='{range .contexts[*]}{.name}{"\t"}{.context.cluster}{"\n"}{end}')"
+if [[ -z "$contexts" ]]; then
+  echo "sofka-env-sync: no kubeconfig contexts, leaving links unchanged" >&2
+  exit 0
+fi
+
+mkdir -p "$clusters_dir"
+find "$clusters_dir" -type l -lname "$config_dir/env/*" -exec rm -- {} +
+
+declare -A linked_clusters=() counts=()
+unclassified=()
+while IFS=$'\t' read -r context cluster; do
+  cluster_env="$(classify_cluster "$cluster")"
+  context_env="$(classify_context "$context" "$cluster")"
+  cluster_dir="$clusters_dir/$(dir_name "$cluster")"
+
+  if [[ -n "$cluster_env" && -z "${linked_clusters[$cluster]:-}" ]]; then
+    link_env "$cluster_env" "$cluster_dir"
+    linked_clusters[$cluster]=1
+  fi
+  if [[ -z "$context_env" ]]; then
+    unclassified+=("$context")
+    continue
+  fi
+  if [[ "$context_env" != "$cluster_env" ]]; then
+    link_env "$context_env" "$cluster_dir/$(dir_name "$context")"
+  fi
+  counts[$context_env]=$((${counts[$context_env]:-0} + 1))
+done <<<"$contexts"
+
+find "$clusters_dir" -mindepth 1 -depth -type d -empty -exec rmdir -- {} +
+
+echo "sofka-env-sync: dev=${counts[dev]:-0} staging=${counts[staging]:-0} prod=${counts[prod]:-0} unclassified=${#unclassified[@]}"
+if ((${#unclassified[@]} > 0)); then
+  printf 'sofka-env-sync: read-only until classified: %s\n' "${unclassified[@]}" >&2
+fi

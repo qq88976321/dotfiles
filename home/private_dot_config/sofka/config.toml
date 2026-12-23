@@ -1,0 +1,30 @@
+# Fail closed: a context gets write access only when sofka-env-sync recognizes
+# it as dev or staging. Lift it for one session with `sofka --write`.
+readonly = true
+mouse = true
+
+[context_badge]
+label = "? UNCLASSIFIED"
+color = "yellow"
+
+[skin]
+name = "catppuccin-mocha"
+# The solid bar fills a whole row with the environment color and hides the
+# row's status colors.
+cursor = "tint"
+
+[skin.colors]
+# Okabe-Ito status colors, distinguishable with red-green color blindness.
+red = "#d55e00"
+green = "#009e73"
+peach = "#e69f00"
+# Dev and staging badge colors. No env/*.toml sets these swatches, so the :ctx
+# picker shows the same badges under every skin.
+flamingo = "#c8c8c8"
+pink = "#1e90ff"
+# env/*.toml repaints these three per environment: lavender draws the table and
+# popup frames and the cursor, mauve the header frame, maroon the cat's nose.
+# mauve also colors some text, such as the context name and Terminating.
+lavender = "#f0e442"
+mauve = "#f0e442"
+maroon = "#f0e442"

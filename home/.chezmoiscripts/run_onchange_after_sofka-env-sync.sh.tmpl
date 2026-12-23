@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Rerun when the classification rules or the kubeconfig contexts change.
+# sync:     {{ include "dot_local/bin/executable_sofka-env-sync" | sha256sum }}
+# contexts: {{ output "sh" "-c" "kubectl config get-contexts --no-headers 2>/dev/null | cut -c2- | sort" | sha256sum }}
+"{{ .chezmoi.homeDir }}/.local/bin/sofka-env-sync"
