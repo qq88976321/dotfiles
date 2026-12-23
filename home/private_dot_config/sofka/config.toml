@@ -1,5 +1,5 @@
 # Fail closed: a context gets write access only when sofka-env-sync recognizes
-# it as dev or staging. Lift it for one session with `sofka --write`.
+# it as dev or staging. ctrl-w lifts it for one session.
 readonly = true
 mouse = true
 
@@ -24,6 +24,17 @@ command = "sofka-session"
 args = ["--switch", "$RESOURCE"]
 target = "context"
 mutating = false
+
+# mutating = false only lets read-only mode run it. dev and staging remove this
+# plugin because they are writable anyway.
+[[plugins]]
+name = "Toggle write"
+key = "ctrl-w"
+command = "sofka-session"
+args = ["--toggle-write", "$CONTEXT", "$RESOURCE", "$NAMESPACE", "$FILTER"]
+target = "context"
+mutating = false
+confirm = true
 
 [skin]
 name = "catppuccin-mocha"

@@ -5,7 +5,8 @@ Usage: sofka-session [sofka arguments...]
 
 With --context in the arguments, it opens sofka there without asking. Inside
 that sofka, ctrl-x opens the same picker and restarts sofka in the picked
-context (see [[plugins]] in ~/.config/sofka/config.toml).
+context, and ctrl-w turns write access on or off for a context that is
+read-only by default (see [[plugins]] in ~/.config/sofka/config.toml).
 
 The query matches the words of a context name in any order, with or without
 spaces, and tolerates typos in longer words: "dev eu payments",
@@ -185,12 +186,13 @@ def pick(*fzf_options):
 
 
 def run_sofka(arguments):
-    """Run sofka, and run it again for every context picked with ctrl-x."""
+    """Run sofka, and run it again whenever a plugin calls restart."""
     import subprocess
     import tempfile
 
     environment = dict(os.environ)
-    with tempfile.TemporaryDirectory(prefix="sx-") as directory:
+    readonly = ["--readonly"] if "--readonly" in arguments else []
+    with tempfile.TemporaryDirectory(prefix="sofka-session-") as directory:
         handoff = os.path.join(directory, "next.json")
         environment[HANDOFF_VARIABLE] = handoff
         while True:
@@ -200,31 +202,29 @@ def run_sofka(arguments):
             with open(handoff, encoding="utf-8") as file:
                 target = json.load(file)
             os.remove(handoff)
-            # --write is dropped on purpose: it must not follow into prod.
-            readonly = ["--readonly"] if "--readonly" in arguments else []
-            arguments = ["--context", target["context"], *readonly]
-            if target["resource"]:
-                arguments += ["--resource", target["resource"]]
+            # Only an explicit toggle grants --write, so it never follows a
+            # context switch into prod.
+            write = target["toggle_write"] and "--write" not in arguments
+            arguments = [*target["arguments"], *(["--write"] if write else readonly)]
             if target["kubeconfig"]:
                 environment["KUBECONFIG"] = target["kubeconfig"]
 
 
-def switch(resource):
-    """Pick a context from inside sofka and hand it to run_sofka."""
+def require_handoff():
+    if HANDOFF_VARIABLE not in os.environ:
+        sys.exit("sofka-session: start it with s or sofka-session to use this key")
+
+
+def restart(arguments, toggle_write=False):
+    """From inside a sofka plugin, make run_sofka restart sofka."""
     import signal
     import time
 
-    handoff = os.environ.get(HANDOFF_VARIABLE)
-    if not handoff:
-        sys.exit("sx: start sofka with sx to switch contexts with ctrl-x")
-    context = pick()
-    if context is None:
-        return
-    with open(handoff, "w", encoding="utf-8") as file:
+    with open(os.environ[HANDOFF_VARIABLE], "w", encoding="utf-8") as file:
         json.dump(
             {
-                "context": context,
-                "resource": resource,
+                "arguments": arguments,
+                "toggle_write": toggle_write,
                 "kubeconfig": os.environ.get("KUBECONFIG"),
             },
             file,
@@ -234,13 +234,37 @@ def switch(resource):
     time.sleep(5)
 
 
+def target_arguments(context, resource):
+    # sofka passes an empty resource when it is not showing one.
+    return ["--context", context, *(["--resource", resource] if resource else [])]
+
+
+def switch(resource):
+    require_handoff()
+    context = pick()
+    if context is not None:
+        restart(target_arguments(context, resource))
+
+
+def toggle_write(context, resource, namespace, filter_text):
+    require_handoff()
+    arguments = target_arguments(context, resource)
+    # sofka passes an empty namespace for the all-namespaces view.
+    arguments += ["--namespace", namespace] if namespace else ["--all-namespaces"]
+    if filter_text:
+        arguments.append(f"--filter={filter_text}")
+    restart(arguments, toggle_write=True)
+
+
 def main():
     mode, rest = sys.argv[1:2], sys.argv[2:]
     if mode == ["--match"]:
         for _, _, line in search(read_rows(rest[0]), rest[1]):
             print(line)
     elif mode == ["--switch"]:
-        switch(rest[0] if rest else "")
+        switch(*rest)
+    elif mode == ["--toggle-write"]:
+        toggle_write(*rest)
     elif mode in (["-h"], ["--help"]):
         print(__doc__.strip())
     elif any(re.match(r"--context(=|$)", argument) for argument in sys.argv[1:]):

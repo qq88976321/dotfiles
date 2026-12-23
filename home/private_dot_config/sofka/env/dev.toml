@@ -1,6 +1,7 @@
 # Linked into clusters/ by sofka-env-sync. A context override merges over its
 # cluster override, so every env/*.toml must set the same keys.
 readonly = false
+plugins_remove = ["Toggle write"]
 guardrails = []
 
 [context_badge]

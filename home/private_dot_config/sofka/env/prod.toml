@@ -1,6 +1,7 @@
 # Linked into clusters/ by sofka-env-sync. A context override merges over its
 # cluster override, so every env/*.toml must set the same keys.
 readonly = true
+plugins_remove = []
 
 [context_badge]
 label = "▲ PROD"
@@ -11,7 +12,7 @@ lavender = "#d55e00"
 mauve = "#d55e00"
 maroon = "#d55e00"
 
-# readonly already blocks these; the rule applies to `sofka --write` sessions.
+# readonly already blocks these; the rule applies once ctrl-w or --write lifts it.
 [[guardrails]]
 actions = [
   "delete",
