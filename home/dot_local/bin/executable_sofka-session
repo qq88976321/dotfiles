@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Pick a kubeconfig context with fzf, then open sofka in it.
+
+Usage: sofka-session [sofka arguments...]
+
+The query matches the words of a context name in any order, with or without
+spaces, and tolerates typos in longer words: "dev eu payments",
+"payments  dev eu" and "paymnetsdeveu" all find web-payments@dev-eu-1.
+"""
+
+import functools
+import os
+import re
+import shlex
+import sys
+
+NO_MATCH = (99, 0, 0)
+MAX_TYPOS = 2
+
+
+def allowed_typos(length):
+    return 0 if length < 4 else 1 if length < 8 else 2
+
+
+def prefix_typos(text, word):
+    """Yield, per prefix of text, its edit distance to the closest word prefix.
+
+    Swapping two adjacent letters counts as one edit.
+    """
+    before_previous, previous = None, list(range(len(word) + 1))
+    for i, char in enumerate(text, 1):
+        current = [i]
+        for k, other in enumerate(word, 1):
+            cost = min(
+                previous[k] + 1,
+                current[k - 1] + 1,
+                previous[k - 1] + (char != other),
+            )
+            if i > 1 and k > 1 and char == word[k - 2] and text[i - 2] == other:
+                cost = min(cost, before_previous[k - 2] + 1)
+            current.append(cost)
+        yield min(current)
+        before_previous, previous = previous, current
+
+
+@functools.cache
+def pieces(text, word, starts_chunk):
+    """List (length, score) for every start of text that can stand for word."""
+    found = []
+    limit = len(word) + MAX_TYPOS
+    for length, typos in enumerate(prefix_typos(text[:limit], word), 1):
+        # A lone letter inside a run of letters would match almost any word.
+        if length == 1 and word != text[0] and not (starts_chunk and len(text) == 1):
+            continue
+        if typos <= allowed_typos(length):
+            found.append((length, (typos, 1, int(text[:length] != word))))
+        elif length >= 3 and text[:length] in word:
+            found.append((length, (0, 2, 1)))
+    return found
+
+
+def score(chunks, words):
+    """Split every chunk into pieces, each standing for a different word."""
+
+    @functools.cache
+    def best(chunk, start, unused):
+        if chunk == len(chunks):
+            return (0, 0, 0)
+        text = chunks[chunk][start:]
+        if not text:
+            return best(chunk + 1, 0, unused)
+        result = NO_MATCH
+        for index in unused:
+            rest = tuple(i for i in unused if i != index)
+            for length, cost in pieces(text, words[index], start == 0):
+                tail = best(chunk, start + length, rest)
+                result = min(result, tuple(a + b for a, b in zip(cost, tail)))
+        return result
+
+    return best(0, 0, tuple(range(len(words))))
+
+
+def is_subsequence(text, name):
+    letters = iter(name)
+    return all(char in letters for char in text)
+
+
+def search(rows, query):
+    """Return the rows matching query, best first. Rows are (env, name, line)."""
+    chunks = re.findall(r"[a-z0-9]+", query.lower())
+    if not chunks:
+        return rows
+    scored = []
+    for row in rows:
+        env, name, _ = row
+        words = re.findall(r"[a-z0-9]+", name.lower())
+        if env and env not in words:
+            words.append(env)
+        scored.append((*score(chunks, words), len(words), row))
+    fewest_typos = min(entry[0] for entry in scored)
+    if fewest_typos <= MAX_TYPOS:
+        # Guess at typos only when nothing matches as typed.
+        matches = [entry for entry in scored if entry[0] == fewest_typos]
+        return [entry[-1] for entry in sorted(matches, key=lambda e: e[:-1])]
+    text = "".join(chunks)
+    return [row for row in rows if is_subsequence(text, row[1].lower())]
+
+
+def read_rows(path):
+    with open(path, encoding="utf-8") as file:
+        return [tuple(line.rstrip("\n").split("\t", 2)) for line in file]
+
+
+def load_badges():
+    import tomllib
+
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    root = os.environ.get("SOFKA_CONFIG_DIR") or os.path.join(config_home, "sofka")
+    badges = {}
+    for env, path in {
+        "": "config.toml",
+        "dev": "env/dev.toml",
+        "staging": "env/staging.toml",
+        "prod": "env/prod.toml",
+    }.items():
+        with open(os.path.join(root, path), "rb") as file:
+            config = tomllib.load(file)
+        color = config["skin"]["colors"]["lavender"].lstrip("#")
+        rgb = ";".join(str(int(color[i : i + 2], 16)) for i in (0, 2, 4))
+        label = config["context_badge"]["label"]
+        badges[env] = f"\033[38;2;{rgb}m{label:<14}\033[0m"
+    return badges
+
+
+def pick():
+    import subprocess
+    import tempfile
+
+    listing = subprocess.run(
+        ["sofka-env-sync", "--list"], stdout=subprocess.PIPE, text=True, check=True
+    ).stdout
+    if not listing:
+        sys.exit("sofka-session: no kubeconfig contexts")
+    badges = load_badges()
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="sx-") as file:
+        for line in listing.splitlines():
+            env, name = line.split("\t")
+            file.write(f"{env}\t{name}\t{badges[env]}\t{name}\n")
+        file.flush()
+        match = shlex.join([sys.executable, os.path.abspath(__file__), "--match", file.name])
+        result = subprocess.run(
+            [
+                "fzf",
+                "--ansi",
+                "--disabled",
+                "--layout=reverse",
+                "--height=60%",
+                "--prompt=sofka context> ",
+                "--bind=ctrl-left:backward-word,ctrl-right:forward-word",
+                "--bind=ctrl-w:backward-kill-word,ctrl-delete:kill-word",
+                f"--bind=start,change:reload-sync({match} {{q}})",
+                "--bind=load:first",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+    if result.returncode != 0:
+        sys.exit(result.returncode)
+    return result.stdout.rstrip("\n").split("\t")[1]
+
+
+def main():
+    if sys.argv[1:2] == ["--match"]:
+        for _, _, line in search(read_rows(sys.argv[2]), sys.argv[3]):
+            print(line)
+        return
+    if sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
+    context = pick()
+    os.execvp("sofka", ["sofka", "--context", context, *sys.argv[1:]])
+
+
+if __name__ == "__main__":
+    main()

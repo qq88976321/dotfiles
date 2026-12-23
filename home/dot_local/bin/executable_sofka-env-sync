@@ -2,6 +2,9 @@
 # sofka matches overrides by exact cluster/context directory name, not by glob.
 # Link every kubeconfig context to its env/*.toml here, on the host, so that
 # cluster names stay out of the public dotfiles repo.
+#
+# Usage: sofka-env-sync          relink every context
+#        sofka-env-sync --list   print "<env>\t<context>" lines, change nothing
 set -euo pipefail
 
 config_dir="${SOFKA_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/sofka}"
@@ -49,6 +52,13 @@ fi
 contexts="$(kubectl config view -o jsonpath='{range .contexts[*]}{.name}{"\t"}{.context.cluster}{"\n"}{end}')"
 if [[ -z "$contexts" ]]; then
   echo "sofka-env-sync: no kubeconfig contexts, leaving links unchanged" >&2
+  exit 0
+fi
+
+if [[ "${1:-}" == --list ]]; then
+  while IFS=$'\t' read -r context cluster; do
+    printf '%s\t%s\n' "$(classify_context "$context" "$cluster")" "$context"
+  done <<<"$contexts"
   exit 0
 fi
 
