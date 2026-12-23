@@ -1,0 +1,113 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# $fill keeps the right-hand segments on the first line; right_format would
+# put them on the input line.
+format = """
+[╭─](238) \
+$directory\
+$git_branch\
+$git_commit\
+$git_state\
+$git_status\
+$fill\
+$status\
+$cmd_duration\
+$jobs\
+$python\
+$kubernetes\
+$terraform\
+$nix_shell\
+$username\
+$hostname\
+$time
+[╰─](238)$character"""
+
+[fill]
+symbol = " "
+
+[directory]
+style = "39"
+format = "[$path]($style)[$read_only]($read_only_style) "
+truncation_length = 4
+truncation_symbol = "…/"
+
+[git_branch]
+symbol = " "
+style = "76"
+format = "[($symbol$branch(:$remote_branch))]($style) "
+truncation_length = 32
+
+[git_commit]
+style = "76"
+format = "[@$hash$tag]($style) "
+
+[git_status]
+style = "178"
+format = "([$conflicted$ahead_behind]($style) )"
+conflicted = "~${count}"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇣${behind_count} ⇡${ahead_count}"
+
+# Success and error differ in shape, not only in red versus green.
+[character]
+success_symbol = "[❯](76)"
+error_symbol = "[✘](bold 196)"
+vimcmd_symbol = "[❮](76)"
+
+[status]
+disabled = false
+pipestatus = true
+symbol = ""
+style = "160"
+format = "[$status( $signal_name)]($style) "
+pipestatus_format = "[$pipestatus]($style) "
+
+[cmd_duration]
+min_time = 3000
+style = "101"
+format = "[$duration]($style) "
+
+[jobs]
+symbol = "≡"
+style = "70"
+
+[python]
+style = "37"
+format = "([$virtualenv]($style) )"
+detect_extensions = []
+detect_files = []
+detect_folders = []
+
+[kubernetes]
+disabled = false
+symbol = "☸ "
+style = "white"
+format = "[$symbol$context]($style) "
+
+[[kubernetes.contexts]]
+context_pattern = ".*staging.*"
+style = "white bg:33"
+
+[[kubernetes.contexts]]
+context_pattern = ".*(prod|az).*"
+style = "bold white bg:red"
+
+[terraform]
+style = "38"
+format = "[$workspace]($style) "
+
+[username]
+style_user = "180"
+style_root = "bold 178"
+format = "[$user]($style)"
+
+[hostname]
+ssh_symbol = ""
+style = "180"
+format = "[@$hostname]($style) "
+
+[time]
+disabled = false
+style = "66"
+format = "[$time]($style)"

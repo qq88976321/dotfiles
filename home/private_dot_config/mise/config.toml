@@ -41,6 +41,7 @@ helm = "v3.22.1"
 helmfile = "0.171.0"
 dust = "latest"
 sofka = "latest"
+starship = "latest"
 typos = "latest"
 
 [settings]

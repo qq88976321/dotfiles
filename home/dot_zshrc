@@ -1,58 +1,98 @@
-# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
-# Initialization code that may require console input (password prompts, [y/n]
-# confirmations, etc.) must go above this block; everything else may go below.
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+ZIM_HOME="$HOME/.zim"
+ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+[[ -d "$ZSH_CACHE_DIR/completions" ]] || command mkdir -p "$ZSH_CACHE_DIR/completions"
+
+###############################################################
+# zimfw
+###############################################################
+# compinit runs inside init.zsh, so fpath must be complete before it.
+# wt is one body-only file in ~/.config/zsh/functions, read lazily on first
+# call: changing directory is its whole point and an external command cannot
+# cd the shell that invoked it, so it must be a function (rationale in the file).
+fpath=(~/.config/zsh/functions "$ZSH_CACHE_DIR/completions" $fpath)
+autoload -Uz wt
+
+GIT_AUTO_FETCH_INTERVAL=7200 # in seconds
+
+# Wrap widgets once, at the first prompt, instead of at every prompt.
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+
+# The completion module defaults to case-insensitive globbing, which would let
+# `rm *.log` match FOO.LOG.
+zstyle ':zim:glob' case-sensitivity sensitive
+
+# zimfw itself is pinned by chezmoi too.
+zstyle ':zim' disable-version-check yes
+
+if [[ ! "$ZIM_HOME/init.zsh" -nt "$HOME/.zimrc" ]]; then
+  source "$ZIM_HOME/zimfw.zsh" init
 fi
+source "$ZIM_HOME/init.zsh"
 
-[[ -f ~/.p10k.mise.zsh ]] && source ~/.p10k.mise.zsh
+###############################################################
+# shell options
+###############################################################
+setopt AUTO_CD AUTO_PUSHD PUSHD_IGNORE_DUPS PUSHD_MINUS
+setopt INTERACTIVE_COMMENTS LONG_LIST_JOBS
+setopt NO_FLOW_CONTROL
 
-ZSH_THEME="powerlevel10k/powerlevel10k"
+###############################################################
+# key bindings
+###############################################################
+bindkey -e
 
-# oh-my-zsh is managed by chezmoi externals, so disable its self-update.
-zstyle ':omz:update' mode disabled
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search edit-command-line
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+zle -N edit-command-line
 
-# Skip url-quote-magic and bracketed-paste-magic; they slow down pastes.
-DISABLE_MAGIC_FUNCTIONS="true"
-
-# Do not let oh-my-zsh overwrite the terminal/tmux window title.
-DISABLE_AUTO_TITLE="true"
-
-# Timestamp format for `history`.
-HIST_STAMPS="yyyy-mm-dd"
-
-# Add wisely, as too many plugins slow down shell startup.
-plugins=(
-  command-not-found
-  cp
-  docker
-  docker-compose
-  extract
-  git
-  git-auto-fetch
-  helm
-  kubectl
-  kubetail
-  tmux
-  zsh-syntax-highlighting
-  zsh-autosuggestions
-)
-
-source "$ZSH"/oh-my-zsh.sh
-
-# Keep the completion dump compiled. compinit loads the .zwc only when it is
-# newer than the dump; a stale .zwc silently falls back to parsing the text
-# dump on every startup (~400ms). Recompile in the background when needed.
-{
-  if [[ -s "$ZSH_COMPDUMP" && ( ! -s "${ZSH_COMPDUMP}.zwc" || "$ZSH_COMPDUMP" -nt "${ZSH_COMPDUMP}.zwc" ) ]]; then
-    command rm -f "${ZSH_COMPDUMP}.zwc"
-    zcompile "$ZSH_COMPDUMP"
-  fi
-} &!
+# Terminals send CSI (\e[) or SS3 (\eO) depending on the keypad mode.
+bindkey '\e[A' up-line-or-beginning-search
+bindkey '\eOA' up-line-or-beginning-search
+bindkey '\e[B' down-line-or-beginning-search
+bindkey '\eOB' down-line-or-beginning-search
+bindkey '\e[H' beginning-of-line
+bindkey '\eOH' beginning-of-line
+bindkey '\e[1~' beginning-of-line
+bindkey '\e[F' end-of-line
+bindkey '\eOF' end-of-line
+bindkey '\e[4~' end-of-line
+bindkey '\e[5~' up-line-or-history
+bindkey '\e[6~' down-line-or-history
+bindkey '\e[3~' delete-char
+bindkey '\e[3;5~' kill-word
+bindkey '\e[1;5C' forward-word
+bindkey '\e[1;5D' backward-word
+bindkey '\e[Z' reverse-menu-complete
+bindkey ' ' magic-space
+bindkey '\ew' kill-region
+bindkey '\em' copy-prev-shell-word
+bindkey '^X^E' edit-command-line
 
 ###############################################################
 # User configuration
 ###############################################################
+
+export LESS="${LESS:--R}"
+[[ -n "$LS_COLORS" ]] || eval "$(dircolors -b)"
+
+alias ls='ls --color=auto'
+alias l='ls -lah'
+alias la='ls -lAh'
+alias grep='grep --color=auto --exclude-dir={.bzr,CVS,.git,.hg,.svn,.idea,.tox,.venv,venv}'
+alias diff='diff --color=auto'
+alias history='fc -il 1'
+alias rd='rmdir'
+alias d='dirs -v'
+alias -- -='cd -'
+for i in {1..9}; do alias "$i"="cd -$i"; done; unset i
+alias -g ...='../..'
+alias -g ....='../../..'
+
+# git
+alias g='git'
+alias ga='git add'
+alias gp='git push'
 
 alias ll='ls -alF'
 alias make='make -j8'
@@ -68,9 +108,16 @@ ssh() {
 }
 
 # docker
+alias dit='docker image tag'
 alias lzd='lazydocker'
 
+# tmux
+ta() { tmux attach ${1:+-t} "$@" }
+alias tl='tmux list-sessions'
+
 # kubectl
+alias k='kubectl'
+alias h='helm'
 alias kx='kubectl ctx'
 alias kt='kubetail'
 alias kar='kubectl-argo-rollouts'
@@ -94,12 +141,11 @@ ccd() {
     cd "$(chezmoi source-path)" || exit
 }
 
-# Set the WORDCHARS variable after Oh My Zsh is sourced.
 # I want hyphen and underscore to also be a part of a word.
-# ref: https://github.com/ohmyzsh/ohmyzsh/wiki/FAQ#kill-word-or-backward-kill-word-do--dont-delete-a-symbol-wordchars
 WORDCHARS='_-'
 
 # Set history related options
+HISTFILE="$HOME/.zsh_history"
 export HISTSIZE=10000000
 export SAVEHIST=10000000
 setopt BANG_HIST                 # Treat the '!' character specially during expansion.
@@ -114,19 +160,6 @@ setopt HIST_IGNORE_SPACE         # Don't record an entry starting with a space.
 setopt HIST_SAVE_NO_DUPS         # Don't write duplicate entries in the history file.
 setopt HIST_REDUCE_BLANKS        # Remove superfluous blanks before recording entry.
 setopt HIST_VERIFY               # Don't execute immediately upon history expansion.
-
-# git-auto-fetch
-GIT_AUTO_FETCH_INTERVAL=7200 # in seconds
-
-###############################################################
-# Powerlevel10k
-###############################################################
-# To customize prompt, run `p10k configure` or edit $HOME/.p10k.zsh.
-if [[ -f "$HOME/.p10k.zsh" ]]; then
-  source "$HOME/.p10k.zsh"
-else
-  echo "p10k: init script not found. Please check: https://github.com/romkatv/powerlevel10k#installation"
-fi
 
 ###############################################################
 # tool init hooks
@@ -150,16 +183,6 @@ if (( $+commands[atuin] )); then
 fi
 
 ###############################################################
-# autoloaded functions
-###############################################################
-# One body-only file per function in ~/.config/zsh/functions, read lazily on
-# first call. wt lives there: changing directory is its whole point and an
-# external command cannot cd the shell that invoked it, so it must be a
-# function (rationale in the file).
-fpath=(~/.config/zsh/functions $fpath)
-autoload -Uz wt
-
-###############################################################
 # completion caching
 ###############################################################
 # Cache generated completions in $ZSH_CACHE_DIR/completions (already in
@@ -170,9 +193,9 @@ autoload -Uz wt
 #   the generator command is the binary that must exist.
 #
 # Skips entirely when the generator binary is absent, so calls for tools not
-# installed on this machine are free. On the first run the file does not exist
-# yet and compinit has already scanned fpath, so bridge the completion manually
-# (same pattern as the oh-my-zsh docker plugin). Regeneration only runs when the
+# installed on this machine are free. compinit misses a completion whose file
+# does not exist yet (first run) or lacks a #compdef header (npm), so those are
+# registered manually. Regeneration only runs when the
 # binary is newer than the cached file (a version bump) or the cache is empty,
 # which keeps startup cheap even with many registered tools.
 #
@@ -187,7 +210,7 @@ _cache_completion() {
   local comp="$ZSH_CACHE_DIR/completions/_$name"
   local failed="$ZSH_CACHE_DIR/completion-failed/$name"
   [[ -f "$failed" && ! "$commands[$1]" -nt "$failed" ]] && return
-  if [[ ! -f "$comp" ]]; then
+  if (( ! $+_comps[$name] )); then
     typeset -g -A _comps
     autoload -Uz "_$name"
     _comps[$name]="_$name"
@@ -211,11 +234,15 @@ _cache_completion() {
 # Completions cached in $ZSH_CACHE_DIR/completions and refreshed in the
 # background. Missing-tool hints are handled by command-not-found, so no
 # per-tool fallback echo here.
+_cache_completion mise    mise completion zsh
 _cache_completion uv      uv generate-shell-completion zsh
 _cache_completion chezmoi chezmoi completion zsh
 _cache_completion atuin   atuin gen-completions --shell zsh
 
 # cobra-style: <tool> completion zsh
+_cache_completion kubectl               kubectl completion zsh
+_cache_completion helm                  helm completion zsh
+_cache_completion docker                docker completion zsh
 _cache_completion helmfile              helmfile completion zsh
 _cache_completion k9s                   k9s completion zsh
 _cache_completion argocd                argocd completion zsh
@@ -241,8 +268,7 @@ _cache_completion rg     rg --generate complete-zsh
 
 # kubectl family aliases. `kubecolor completion zsh` emits kubectl's own
 # completion (#compdef kubectl, function _kubectl), so saving it as _kubecolor
-# breaks the autoload guard; reuse the working _kubectl instead. The omz
-# kubectl plugin aliases k=kubectl but never registers its completion.
+# breaks the autoload guard; reuse the working _kubectl instead.
 if (( $+_comps[kubectl] )); then
   (( $+commands[kubecolor] )) && compdef kubecolor=kubectl
   compdef k=kubectl
@@ -251,13 +277,8 @@ fi
 ###############################################################
 # command-not-found: lazy install hints, then distro suggester
 ###############################################################
-# The omz command-not-found plugin (loaded above) defines
-# command_not_found_handler to query the distro package db. Preserve it under
-# a new name, then wrap it: print a known install hint for expected tools and
-# delegate everything else to the distro suggester.
-(( $+functions[command_not_found_handler] )) && \
-  functions[_omz_cnf_handler]=$functions[command_not_found_handler]
-
+# Print a known install hint for expected tools and delegate everything else
+# to the Debian/Ubuntu suggester when it is installed.
 typeset -gA _install_hints=(
   mise         'https://mise.jdx.dev/getting-started.html'
   fzf          'https://github.com/junegunn/fzf#installation'
@@ -265,6 +286,7 @@ typeset -gA _install_hints=(
   atuin        'https://github.com/atuinsh/atuin'
   pay-respects 'https://github.com/iffse/pay-respects'
   chezmoi      'https://www.chezmoi.io/install'
+  starship     'https://starship.rs/installing/'
   uv           'https://github.com/astral-sh/uv#installation'
 )
 
@@ -274,13 +296,20 @@ command_not_found_handler() {
     print -u2 "$cmd: not installed. Install: ${_install_hints[$cmd]}"
     return 127
   fi
-  if (( $+functions[_omz_cnf_handler] )); then
-    _omz_cnf_handler "$@"
+  if [[ -x /usr/lib/command-not-found ]]; then
+    /usr/lib/command-not-found -- "$cmd"
     return $?
   fi
   print -u2 "zsh: command not found: $cmd"
   return 127
 }
+
+###############################################################
+# prompt
+###############################################################
+if (( $+commands[starship] )); then
+  eval "$(starship init zsh)"
+fi
 
 ###############################################################
 # local settings

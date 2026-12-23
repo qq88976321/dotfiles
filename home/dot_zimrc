@@ -1,0 +1,14 @@
+# Modules are pinned and downloaded by .chezmoiexternal.toml, hence --frozen:
+# zimfw only generates ~/.zim/init.zsh and compiles, it never downloads.
+#
+# Not used on purpose: zimfw/environment (NO_CLOBBER, EXTENDED_GLOB breaks
+# `git show HEAD^`) and zimfw/input (url-quote-magic slows down pastes).
+zmodule ohmyzsh/ohmyzsh --root plugins/extract --frozen --fpath . --source extract.plugin.zsh
+zmodule ohmyzsh/ohmyzsh --root plugins/git-auto-fetch --frozen
+# Completion only; the aliases of this plugin are not wanted.
+zmodule ohmyzsh/ohmyzsh --root plugins/docker-compose --frozen --fpath .
+zmodule johanhaleby/kubetail --frozen --cmd 'path+=({})'
+# completion runs compinit, so it goes after every module that extends fpath.
+zmodule zimfw/completion --frozen
+zmodule zsh-users/zsh-syntax-highlighting --frozen
+zmodule zsh-users/zsh-autosuggestions --frozen

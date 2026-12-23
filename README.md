@@ -31,7 +31,7 @@ My linux dotfiles and daily used tools, managed with [chezmoi](https://www.chezm
 
 - **Window Manager**: i3-wm with polybar
 - **Terminal**: kitty with herdr
-- **Shell**: zsh with oh-my-zsh and powerlevel10k
+- **Shell**: zsh with Zim and Starship
 - **Dev tools**: managed by mise
 - **Editor**: mainly vscode (which is not included in the dotfiles), but also vim for quick edit in terminal
 
@@ -63,8 +63,8 @@ These are the main tools. See [docs/bootstrap.md](docs/bootstrap.md) for how to 
 - [kitty](https://github.com/kovidgoyal/kitty)
 - [herdr](https://herdr.dev)
 - [tmux](https://github.com/tmux/tmux) (optional, replaced by herdr; its config is kept as a fallback)
-- [oh-my-zsh](https://github.com/ohmyzsh/ohmyzsh)
-- [powerlevel10k](https://github.com/romkatv/powerlevel10k)
+- [Zim](https://github.com/zimfw/zimfw)
+- [Starship](https://starship.rs)
 - [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
 - [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting)
 

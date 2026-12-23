@@ -1,5 +1,4 @@
-.oh-my-zsh/cache/**
-.oh-my-zsh/custom/themes/powerlevel10k/**/*.zwc
+.zim/modules/**/*.zwc
 
 {{ if eq .is_desktop_env false }}
 .config/dunst

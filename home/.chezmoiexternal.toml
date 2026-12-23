@@ -2,33 +2,40 @@
 type = "file"
 url = "https://raw.githubusercontent.com/junegunn/vim-plug/0.14.0/plug.vim"
 
-# oh-my-zsh has no release tags; pinned to a master commit instead
-[".oh-my-zsh"]
+[".zim/zimfw.zsh"]
+type = "file"
+url = "https://github.com/zimfw/zimfw/releases/download/v1.21.1/zimfw.zsh"
+
+# zimfw/completion has no release tags; pinned to a master commit instead
+[".zim/modules/completion"]
+type = "archive"
+url = "https://github.com/zimfw/completion/archive/dc87b401ecbbed8015ffbad82688fbbe25e1097f.tar.gz"
+exact = true
+stripComponents = 1
+
+# Only three standalone plugins are taken from oh-my-zsh, not the framework.
+# It has no release tags; pinned to a master commit instead
+[".zim/modules/ohmyzsh"]
 type = "archive"
 url = "https://github.com/ohmyzsh/ohmyzsh/archive/c954bbb168fc645592c50017de0d0e138db8df5f.tar.gz"
 exact = true
 stripComponents = 1
+include = ["*/plugins", "*/plugins/docker-compose", "*/plugins/docker-compose/**", "*/plugins/extract", "*/plugins/extract/**", "*/plugins/git-auto-fetch", "*/plugins/git-auto-fetch/**"]
 
-[".oh-my-zsh/custom/plugins/kubetail"]
+[".zim/modules/kubetail"]
 type = "archive"
 url = "https://github.com/johanhaleby/kubetail/archive/refs/tags/1.6.22.tar.gz"
 exact = true
 stripComponents = 1
 
-[".oh-my-zsh/custom/plugins/zsh-autosuggestions"]
+[".zim/modules/zsh-autosuggestions"]
 type = "archive"
 url = "https://github.com/zsh-users/zsh-autosuggestions/archive/refs/tags/v0.7.1.tar.gz"
 exact = true
 stripComponents = 1
 
-[".oh-my-zsh/custom/plugins/zsh-syntax-highlighting"]
+[".zim/modules/zsh-syntax-highlighting"]
 type = "archive"
 url = "https://github.com/zsh-users/zsh-syntax-highlighting/archive/refs/tags/0.8.0.tar.gz"
-exact = true
-stripComponents = 1
-
-[".oh-my-zsh/custom/themes/powerlevel10k"]
-type = "archive"
-url = "https://github.com/romkatv/powerlevel10k/archive/refs/tags/v1.20.0.tar.gz"
 exact = true
 stripComponents = 1

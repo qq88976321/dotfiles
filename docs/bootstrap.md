@@ -11,8 +11,7 @@ be found in the git history (`git log --all -- '*chezmoiscripts*' archived`).
 Division of labor:
 
 - **apt** (`docs/pkglist`): system packages and build dependencies
-- **chezmoi**: dotfiles, plus oh-my-zsh / powerlevel10k / zsh plugins /
-  vim-plug via `.chezmoiexternal.toml`
+- **chezmoi**: dotfiles, plus zimfw / zsh plugins / vim-plug via `.chezmoiexternal.toml`
 - **mise** (`~/.config/mise/config.toml`): all CLI dev tools (fd, fzf, rg,
   go, node, python, neovim, atuin, just, k9s, ...)
 - **this document**: the remaining one-off steps (docker, chsh, self-built
@@ -37,7 +36,7 @@ ln -snf /usr/share/zoneinfo/Asia/Taipei /etc/localtime
 sh -c "$(curl -fsLS https://chezmoi.io/get)" -- init --apply qq88976321
 ```
 
-This also pulls oh-my-zsh, powerlevel10k, zsh plugins, and vim-plug
+This also pulls zimfw, zsh plugins, and vim-plug
 (declared in `home/.chezmoiexternal.toml`). Vim plugins install themselves
 automatically on the first vim startup.
 
@@ -124,7 +123,7 @@ sudo dpkg -i git-interactive-rebase-tool-*.deb
 
 ## 7. Fonts
 
-powerlevel10k expects MesloLGS NF:
+The Starship prompt needs a Nerd Font; MesloLGS NF is used here:
 
 ```sh
 mkdir -p ~/.local/share/fonts
