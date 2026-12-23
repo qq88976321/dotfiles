@@ -1,6 +1,41 @@
 ZIM_HOME="$HOME/.zim"
 ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
-[[ -d "$ZSH_CACHE_DIR/completions" ]] || command mkdir -p "$ZSH_CACHE_DIR/completions"
+[[ -d "$ZSH_CACHE_DIR/completions" && -d "$ZSH_CACHE_DIR/init" ]] || \
+  command mkdir -p "$ZSH_CACHE_DIR/completions" "$ZSH_CACHE_DIR/init"
+
+###############################################################
+# instant prompt
+###############################################################
+# Starship renders in ~20ms but would have to wait for everything below, so
+# draw it right away and let the first real prompt replace it. mise is not
+# activated yet, hence the binary path recorded in the cached init script.
+# Startup output goes to a log and is printed once the instant prompt is erased,
+# otherwise warnings would be erased along with it.
+_draw_instant_prompt() {
+  local starship_bin
+  [[ -z "$ZSH_EXECUTION_STRING" && -t 0 && -t 1 && "$TERM" != dumb ]] || return
+  [[ -r "$ZSH_CACHE_DIR/init/starship.zsh" ]] || return
+  read -r starship_bin < "$ZSH_CACHE_DIR/init/starship.zsh"
+  starship_bin="${starship_bin#\# }"
+  [[ -x "$starship_bin" ]] || return
+  # Reserve the prompt height first: scrolling would invalidate the saved cursor.
+  print -rn -- $'\n\n\n\e[3A\e7'
+  STARSHIP_SHELL= "$starship_bin" prompt --terminal-width="$COLUMNS"
+  typeset -g _startup_log="$ZSH_CACHE_DIR/startup.$$.log"
+  exec {_startup_stdout}>&1 {_startup_stderr}>&2 >"$_startup_log" 2>&1
+  autoload -Uz add-zsh-hook
+  add-zsh-hook precmd _erase_instant_prompt
+}
+_erase_instant_prompt() {
+  exec >&$_startup_stdout 2>&$_startup_stderr {_startup_stdout}>&- {_startup_stderr}>&-
+  print -rn -- $'\e8\e[J'
+  [[ -s "$_startup_log" ]] && print -r -- "$(<"$_startup_log")"
+  command rm -f "$_startup_log"
+  unset _startup_log _startup_stdout _startup_stderr
+  add-zsh-hook -d precmd _erase_instant_prompt
+  unfunction _draw_instant_prompt _erase_instant_prompt
+}
+_draw_instant_prompt
 
 ###############################################################
 # zimfw
@@ -169,16 +204,36 @@ setopt HIST_VERIFY               # Don't execute immediately upon history expans
 # Missing tools stay silent here; install hints fire lazily via the
 # command-not-found handler defined later.
 (( $+commands[mise] ))         && eval "$(mise activate zsh)"
-(( $+commands[fzf] ))          && source <(fzf --zsh)   # key bindings + fuzzy completion
-(( $+commands[sofka] ))        && source <(sofka completion zsh) && compdef _clap_dynamic_completer_sofka sofka-session
-(( $+commands[zoxide] ))       && eval "$(zoxide init zsh)"
-(( $+commands[pay-respects] )) && eval "$(pay-respects zsh --alias fuck)"
+# Everything else prints the same script until its binary changes, so the output
+# is cached. mise is the exception: its output depends on the current PATH.
+#
+# Usage: _cache_init <binary> <generator-cmd...>, then source "$REPLY".
+#   The first line of the cache records the binary path, because a new version
+#   installed by mise can carry an mtime older than the cache.
+_cache_init() {
+  REPLY="$ZSH_CACHE_DIR/init/$1.zsh"
+  local bin="${commands[$1]:A}" cached_bin
+  shift
+  [[ -r "$REPLY" ]] && read -r cached_bin < "$REPLY"
+  [[ "$cached_bin" == "# $bin" && ! "$bin" -nt "$REPLY" ]] && return
+  if { print -r -- "# $bin"; "$@" } >| "$REPLY.$$"; then
+    command mv -f "$REPLY.$$" "$REPLY" && zcompile "$REPLY"
+  else
+    command rm -f "$REPLY.$$"
+    return 1
+  fi
+}
+
+(( $+commands[fzf] ))          && _cache_init fzf fzf --zsh && source "$REPLY"   # key bindings + fuzzy completion
+(( $+commands[sofka] ))        && _cache_init sofka sofka completion zsh && source "$REPLY" && compdef _clap_dynamic_completer_sofka sofka-session
+(( $+commands[zoxide] ))       && _cache_init zoxide zoxide init zsh && source "$REPLY"
+(( $+commands[pay-respects] )) && _cache_init pay-respects pay-respects zsh --alias fuck && source "$REPLY"
 
 if (( $+commands[atuin] )); then
   # --disable-up-arrow does not work, so unbind everything via ATUIN_NOBIND
   # and rebind only ctrl-r to the atuin search widget.
   export ATUIN_NOBIND="true"
-  eval "$(atuin init zsh)"
+  _cache_init atuin atuin init zsh && source "$REPLY"
   bindkey '^r' _atuin_search_widget
 fi
 
@@ -308,7 +363,14 @@ command_not_found_handler() {
 # prompt
 ###############################################################
 if (( $+commands[starship] )); then
-  eval "$(starship init zsh)"
+  # The init script forks starship a second time per prompt for RPROMPT, which is
+  # always empty here ($fill aligns the right side), and once more at startup for
+  # the static PROMPT2.
+  _starship_init() {
+    starship init zsh --print-full-init | command grep -vE '^(RPROMPT|PROMPT2)='
+    print -r -- "PROMPT2=${(qq)$(starship prompt --continuation)}"
+  }
+  _cache_init starship _starship_init && source "$REPLY"
 fi
 
 ###############################################################

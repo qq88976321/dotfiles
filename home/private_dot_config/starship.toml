@@ -45,6 +45,8 @@ format = "[@$hash$tag]($style) "
 style = "178"
 format = "([$conflicted$ahead_behind]($style) )"
 conflicted = "~${count}"
+# Not displayed; an empty value skips the directory walk.
+untracked = ""
 ahead = "⇡${count}"
 behind = "⇣${count}"
 diverged = "⇣${behind_count} ⇡${ahead_count}"
