@@ -22,7 +22,7 @@ actions = [
   "edit",
   "secret-edit",
   "shell",
-  "plugin:*",
+  "plugin:sanitize",
 ]
 confirmation = "type-context-name"
 max_bulk = 1

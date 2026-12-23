@@ -3,17 +3,23 @@
 
 Usage: sofka-session [sofka arguments...]
 
+With --context in the arguments, it opens sofka there without asking. Inside
+that sofka, ctrl-x opens the same picker and restarts sofka in the picked
+context (see [[plugins]] in ~/.config/sofka/config.toml).
+
 The query matches the words of a context name in any order, with or without
 spaces, and tolerates typos in longer words: "dev eu payments",
 "payments  dev eu" and "paymnetsdeveu" all find web-payments@dev-eu-1.
 """
 
 import functools
+import json
 import os
 import re
 import shlex
 import sys
 
+HANDOFF_VARIABLE = "SOFKA_SESSION_HANDOFF"
 NO_MATCH = (99, 0, 0)
 MAX_TYPOS = 2
 
@@ -132,7 +138,8 @@ def load_badges():
     return badges
 
 
-def pick():
+def pick(*fzf_options):
+    """Return the picked context name, or None when the user cancels."""
     import subprocess
     import tempfile
 
@@ -142,7 +149,13 @@ def pick():
     if not listing:
         sys.exit("sofka-session: no kubeconfig contexts")
     badges = load_badges()
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="sx-") as file:
+    # sofka pipes the stderr of its plugins, and fzf draws there.
+    with (
+        open("/dev/tty", "w") as tty,
+        tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", prefix="sofka-session-"
+        ) as file,
+    ):
         for line in listing.splitlines():
             env, name = line.split("\t")
             file.write(f"{env}\t{name}\t{badges[env]}\t{name}\n")
@@ -154,32 +167,89 @@ def pick():
                 "--ansi",
                 "--disabled",
                 "--layout=reverse",
-                "--height=60%",
                 "--prompt=sofka context> ",
                 "--bind=ctrl-left:backward-word,ctrl-right:forward-word",
                 "--bind=ctrl-w:backward-kill-word,ctrl-delete:kill-word",
                 f"--bind=start,change:reload-sync({match} {{q}})",
                 "--bind=load:first",
+                *fzf_options,
             ],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
+            stderr=tty,
             text=True,
         )
     if result.returncode != 0:
-        sys.exit(result.returncode)
+        return None
     return result.stdout.rstrip("\n").split("\t")[1]
 
 
-def main():
-    if sys.argv[1:2] == ["--match"]:
-        for _, _, line in search(read_rows(sys.argv[2]), sys.argv[3]):
-            print(line)
-        return
-    if sys.argv[1:2] in (["-h"], ["--help"]):
-        print(__doc__.strip())
-        return
+def run_sofka(arguments):
+    """Run sofka, and run it again for every context picked with ctrl-x."""
+    import subprocess
+    import tempfile
+
+    environment = dict(os.environ)
+    with tempfile.TemporaryDirectory(prefix="sx-") as directory:
+        handoff = os.path.join(directory, "next.json")
+        environment[HANDOFF_VARIABLE] = handoff
+        while True:
+            status = subprocess.run(["sofka", *arguments], env=environment).returncode
+            if not os.path.exists(handoff):
+                return status
+            with open(handoff, encoding="utf-8") as file:
+                target = json.load(file)
+            os.remove(handoff)
+            # --write is dropped on purpose: it must not follow into prod.
+            readonly = ["--readonly"] if "--readonly" in arguments else []
+            arguments = ["--context", target["context"], *readonly]
+            if target["resource"]:
+                arguments += ["--resource", target["resource"]]
+            if target["kubeconfig"]:
+                environment["KUBECONFIG"] = target["kubeconfig"]
+
+
+def switch(resource):
+    """Pick a context from inside sofka and hand it to run_sofka."""
+    import signal
+    import time
+
+    handoff = os.environ.get(HANDOFF_VARIABLE)
+    if not handoff:
+        sys.exit("sx: start sofka with sx to switch contexts with ctrl-x")
     context = pick()
-    os.execvp("sofka", ["sofka", "--context", context, *sys.argv[1:]])
+    if context is None:
+        return
+    with open(handoff, "w", encoding="utf-8") as file:
+        json.dump(
+            {
+                "context": context,
+                "resource": resource,
+                "kubeconfig": os.environ.get("KUBECONFIG"),
+            },
+            file,
+        )
+    # sofka exits cleanly on SIGTERM and kills this process on the way out.
+    os.kill(os.getppid(), signal.SIGTERM)
+    time.sleep(5)
+
+
+def main():
+    mode, rest = sys.argv[1:2], sys.argv[2:]
+    if mode == ["--match"]:
+        for _, _, line in search(read_rows(rest[0]), rest[1]):
+            print(line)
+    elif mode == ["--switch"]:
+        switch(rest[0] if rest else "")
+    elif mode in (["-h"], ["--help"]):
+        print(__doc__.strip())
+    elif any(re.match(r"--context(=|$)", argument) for argument in sys.argv[1:]):
+        sys.exit(run_sofka(sys.argv[1:]))
+    else:
+        context = pick("--height=60%")
+        if context is None:
+            sys.exit(130)
+        sys.exit(run_sofka(["--context", context, *sys.argv[1:]]))
 
 
 if __name__ == "__main__":

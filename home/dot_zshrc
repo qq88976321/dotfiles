@@ -74,7 +74,7 @@ alias lzd='lazydocker'
 alias kx='kubectl ctx'
 alias kt='kubetail'
 alias kar='kubectl-argo-rollouts'
-alias s='sofka'
+alias s='sofka-session'
 
 # chezmoi
 alias c='chezmoi'
@@ -137,7 +137,7 @@ fi
 # command-not-found handler defined later.
 (( $+commands[mise] ))         && eval "$(mise activate zsh)"
 (( $+commands[fzf] ))          && source <(fzf --zsh)   # key bindings + fuzzy completion
-(( $+commands[sofka] ))        && source <(sofka completion zsh)
+(( $+commands[sofka] ))        && source <(sofka completion zsh) && compdef _clap_dynamic_completer_sofka sofka-session
 (( $+commands[zoxide] ))       && eval "$(zoxide init zsh)"
 (( $+commands[pay-respects] )) && eval "$(pay-respects zsh --alias fuck)"
 

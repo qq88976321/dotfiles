@@ -15,8 +15,15 @@ json_view = "record"
 record_time_format = "%m-%d %H:%M:%S%.3f"
 record_time_zone = "local"
 
-[keys.table]
-contexts = "ctrl-x"
+# The built-in picker (:ctx) cannot match words out of order. sofka-session
+# can, and restarts sofka in the picked context.
+[[plugins]]
+name = "Switch context"
+key = "ctrl-x"
+command = "sofka-session"
+args = ["--switch", "$RESOURCE"]
+target = "context"
+mutating = false
 
 [skin]
 name = "catppuccin-mocha"
